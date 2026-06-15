@@ -154,6 +154,33 @@ export default function Home() {
     }
   }
 
+  async function handleSendTrackingToTikTok(order) {
+    const orderId = order.id;
+    const trackingNumber = shipments[orderId]?.tracking;
+
+    if (!trackingNumber) return;
+
+    updateShipment(orderId, { sending: true, error: null });
+
+    try {
+      const res = await fetch("/api/shopify/fulfillment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_id: orderId, tracking_number: trackingNumber }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || data.message || "No se ha podido registrar el tracking");
+      }
+
+      updateShipment(orderId, { sending: false, sent: true });
+    } catch (err) {
+      updateShipment(orderId, { error: err.message, sending: false });
+    }
+  }
+
   return (
     <div className="min-h-screen flex-1 bg-gray-100 font-sans">
       <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
@@ -289,10 +316,24 @@ export default function Home() {
                       )}
 
                       {shipment.tracking && (
-                        <p className="text-sm text-green-600">
-                          Tracking:{" "}
-                          <span className="font-semibold">{shipment.tracking}</span>
-                        </p>
+                        <div className="space-y-2">
+                          <p className="text-sm text-green-600">
+                            Tracking:{" "}
+                            <span className="font-semibold">{shipment.tracking}</span>
+                          </p>
+
+                          <button
+                            onClick={() => handleSendTrackingToTikTok(order)}
+                            disabled={shipment.sending}
+                            className="w-full rounded-lg bg-pink-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            {shipment.sending
+                              ? "Enviando..."
+                              : shipment.sent
+                              ? "Tracking enviado"
+                              : "Enviar tracking a TikTok"}
+                          </button>
+                        </div>
                       )}
 
                       {shipment.error && (

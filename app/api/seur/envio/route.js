@@ -19,37 +19,41 @@ export async function POST(request) {
   }
 
   const seurBody = {
-    shipper: {
-      businessUnit: '14',
-      accountNumber: '3383120',
-      cif: '30962625W',
-      clientCode: '18372-14',
-    },
+    serviceCode: 9,
+    productCode: 18,
+    paymentType: 'D',
     sender: {
+      accountNumber: '18372-14',
       name: 'Pastelería Butterfly',
-      nif: '30962625W',
-      ccc: '18372',
+      idNumber: '30962625W',
+      phone: '957000000',
+      email: 'pasteleriabutterfly@gmail.com',
+      contactName: 'Pastelería Butterfly',
       address: {
-        street: 'Avenida Cañito Bazán 1 Local 10',
-        city: 'Córdoba',
-        zipCode: '14011',
-        countryCode: 'ES',
+        streetName: 'Avenida Cañito Bazán 1 Local 10',
+        cityName: 'Córdoba',
+        postalCode: '14011',
+        country: 'ES',
       },
     },
-    recipient: {
+    receiver: {
+      accountNumber: '18372-14',
       name: nombre,
-      address: {
-        street: direccion,
-        city: ciudad,
-        zipCode: codigo_postal,
-        countryCode: 'ES',
-      },
       phone: telefono,
+      contactName: nombre,
+      address: {
+        streetName: direccion,
+        cityName: ciudad,
+        postalCode: codigo_postal,
+        country: 'ES',
+      },
     },
-    parcels: [{ weight: peso / 1000 }],
-    productCode: '18',
-    serviceCode: '9',
-    reference: order_id.toString(),
+    ref: order_id.toString(),
+    parcels: [
+      {
+        weight: peso / 1000,
+      },
+    ],
   }
 
   const seurUrl = 'https://servicios.api.seur.io/pic/v1/shipments'
@@ -69,70 +73,48 @@ export async function POST(request) {
   const seurData = await parseJsonOrText(seurResponse)
 
   console.log('SEUR shipment response status:', seurResponse.status)
+  console.log('SEUR shipment response headers:', JSON.stringify(Object.fromEntries(seurResponse.headers.entries())))
   console.log('SEUR shipment response body:', JSON.stringify(seurData))
 
   if (!seurResponse.ok) {
     return Response.json(seurData, { status: seurResponse.status })
   }
 
-  const tracking = seurData.localizador ?? seurData.tracking
+  const shipmentCode = seurData.data?.shipmentCode
 
-  if (!tracking) {
+  if (!shipmentCode) {
     return Response.json(seurData, { status: 502 })
   }
 
+  const tracking = shipmentCode.substring(6, 13)
+
   let etiquetaPdf = null
 
+  const etiquetaUrl = `https://servicios.api.seur.io/pic/v1/shipments/${encodeURIComponent(shipmentCode)}/label`
+
   try {
-    const etiquetaResponse = await fetch(
-      `https://servicios.api.seur.io/pic/v2/etiquetas/${encodeURIComponent(tracking)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${seurTokenData.access_token}`,
-          Accept: 'application/pdf',
-        },
-      }
-    )
+    console.log('SEUR label request URL:', etiquetaUrl)
+
+    const etiquetaResponse = await fetch(etiquetaUrl, {
+      headers: {
+        Authorization: `Bearer ${seurTokenData.access_token}`,
+        Accept: 'application/pdf',
+      },
+    })
+
+    console.log('SEUR label response status:', etiquetaResponse.status)
 
     if (etiquetaResponse.ok) {
       const etiquetaBuffer = await etiquetaResponse.arrayBuffer()
       etiquetaPdf = Buffer.from(etiquetaBuffer).toString('base64')
     }
-  } catch {
+  } catch (err) {
+    console.log('SEUR label request error:', err)
     etiquetaPdf = null
   }
 
-  const shopifyTokenResponse = await fetch(new URL('/api/shopify/token', request.url))
-  const shopifyTokenData = await shopifyTokenResponse.json()
-
-  if (!shopifyTokenResponse.ok) {
-    return Response.json(shopifyTokenData, { status: shopifyTokenResponse.status })
-  }
-
-  const fulfillmentResponse = await fetch(
-    `https://${process.env.SHOPIFY_STORE}/admin/api/2024-01/orders/${encodeURIComponent(order_id)}/fulfillments.json`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Shopify-Access-Token': shopifyTokenData.access_token,
-      },
-      body: JSON.stringify({
-        fulfillment: {
-          tracking_number: tracking,
-          tracking_company: 'SEUR',
-          notify_customer: true,
-        },
-      }),
-    }
-  )
-
-  const fulfillmentData = await parseJsonOrText(fulfillmentResponse)
-
   return Response.json({
     tracking,
-    fulfillment: fulfillmentData.fulfillment ?? fulfillmentData,
-    fulfillmentStatus: fulfillmentResponse.status,
     etiqueta_pdf: etiquetaPdf,
   })
 }

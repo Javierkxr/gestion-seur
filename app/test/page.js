@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 const TEST_PAYLOAD = {
-  order_id: "TEST001",
   nombre: "Juan García Prueba",
   direccion: "Calle Mayor 1",
   ciudad: "Madrid",
@@ -26,7 +25,10 @@ export default function TestPage() {
       const res = await fetch("/api/seur/envio", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(TEST_PAYLOAD),
+        body: JSON.stringify({
+          ...TEST_PAYLOAD,
+          order_id: "TEST" + Date.now(),
+        }),
       });
 
       const data = await res.json();
