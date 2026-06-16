@@ -87,10 +87,11 @@ export async function POST(request) {
   }
 
   const tracking = shipmentCode.substring(6, 13)
+  const ecb = seurData.data?.ecbs?.[0]
 
   let etiquetaPdf = null
 
-  const etiquetaUrl = `https://servicios.api.seur.io/pic/v1/shipments/${encodeURIComponent(shipmentCode)}/label`
+  const etiquetaUrl = `https://servicios.api.seur.io/pic/v1/shipments/${tracking}/label`
 
   try {
     console.log('SEUR label request URL:', etiquetaUrl)
@@ -115,6 +116,8 @@ export async function POST(request) {
 
   return Response.json({
     tracking,
+    shipmentCode,
+    ecb,
     etiqueta_pdf: etiquetaPdf,
   })
 }
