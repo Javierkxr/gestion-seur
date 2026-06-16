@@ -21,7 +21,7 @@ export async function POST(request) {
   const seurBody = {
     serviceCode: 9,
     productCode: 18,
-    paymentType: 'D',
+    paymentType: 'P',
     sender: {
       accountNumber: '18372-14',
       name: 'Pastelería Butterfly',
@@ -76,11 +76,11 @@ export async function POST(request) {
   console.log('SEUR shipment response headers:', JSON.stringify(Object.fromEntries(seurResponse.headers.entries())))
   console.log('SEUR shipment response body:', JSON.stringify(seurData))
 
-  if (!seurResponse.ok) {
+  const shipmentCode = seurData.data?.shipmentCode
+
+  if (!seurResponse.ok && !shipmentCode) {
     return Response.json(seurData, { status: seurResponse.status })
   }
-
-  const shipmentCode = seurData.data?.shipmentCode
 
   if (!shipmentCode) {
     return Response.json(seurData, { status: 502 })
