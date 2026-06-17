@@ -104,7 +104,7 @@ function agregarEtiqueta(doc, order, shipment, JsBarcode) {
   // ── Código de barras ──────────────────────────────────
   const canvas = document.createElement("canvas");
   JsBarcode(canvas, ecbRaw, {
-    format: "CODE128",
+    format: "ITF",
     displayValue: false,
     width: 2,
     height: 60,

@@ -91,7 +91,7 @@ export async function POST(request) {
 
   let etiquetaPdf = null
 
-  const etiquetaUrl = `https://servicios.api.seur.io/pic/v1/shipments/${tracking}/label`
+  const etiquetaUrl = `https://servicios.api.seur.io/pic/v1/labels?type=PDF&entity=EXPEDITIONS&templateType=NORMAL&code=${shipmentCode}`
 
   try {
     console.log('SEUR label request URL:', etiquetaUrl)
@@ -99,15 +99,19 @@ export async function POST(request) {
     const etiquetaResponse = await fetch(etiquetaUrl, {
       headers: {
         Authorization: `Bearer ${seurTokenData.access_token}`,
-        Accept: 'application/pdf',
+        Accept: 'application/json',
       },
     })
 
     console.log('SEUR label response status:', etiquetaResponse.status)
 
     if (etiquetaResponse.ok) {
-      const etiquetaBuffer = await etiquetaResponse.arrayBuffer()
-      etiquetaPdf = Buffer.from(etiquetaBuffer).toString('base64')
+      const etiquetaData = await etiquetaResponse.json()
+      console.log('SEUR label response body:', JSON.stringify(etiquetaData))
+      etiquetaPdf = etiquetaData?.data?.[0]?.pdf ?? null
+    } else {
+      const errText = await etiquetaResponse.text()
+      console.log('SEUR label error body:', errText)
     }
   } catch (err) {
     console.log('SEUR label request error:', err)
