@@ -18,10 +18,18 @@ export async function POST(request) {
     return Response.json(seurTokenData, { status: seurTokenResponse.status })
   }
 
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  const dd = String(tomorrow.getDate()).padStart(2, '0')
+  const mm = String(tomorrow.getMonth() + 1).padStart(2, '0')
+  const yyyy = tomorrow.getFullYear()
+  const observations = `ENTREGA:${dd}/${mm}/${yyyy},Alimentación/lácteos`
+
   const seurBody = {
     serviceCode: 9,
     productCode: 18,
     paymentType: 'P',
+    observations,
     sender: {
       accountNumber: '18372-14',
       name: 'Pastelería Butterfly',
