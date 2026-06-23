@@ -1,6 +1,5 @@
 export async function POST(request) {
-  const { codigo_servicio, peso, codigo_postal_origen, codigo_postal_destino } =
-    await request.json()
+  const { codigo_postal_destino, peso } = await request.json()
 
   const tokenResponse = await fetch(new URL('/api/seur/token', request.url))
   const tokenData = await tokenResponse.json()
@@ -9,21 +8,44 @@ export async function POST(request) {
     return Response.json(tokenData, { status: tokenResponse.status })
   }
 
-  const response = await fetch('https://servicios.api.seur.io/pic/v2/rates', {
+  const ratesBody = {
+    productCode: 18,
+    serviceCode: 9,
+    sender: {
+      accountNumber: '18372-14',
+      address: {
+        postalCode: '14011',
+        country: 'ES',
+      },
+    },
+    receiver: {
+      address: {
+        postalCode: codigo_postal_destino,
+        country: 'ES',
+      },
+    },
+    parcels: [
+      {
+        weight: peso / 1000,
+      },
+    ],
+  }
+
+  console.log('SEUR rates request body:', JSON.stringify(ratesBody))
+
+  const response = await fetch('https://servicios.api.seur.io/pic/v1/rates', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${tokenData.access_token}`,
     },
-    body: JSON.stringify({
-      codigo_servicio,
-      peso,
-      codigo_postal_origen,
-      codigo_postal_destino,
-    }),
+    body: JSON.stringify(ratesBody),
   })
 
   const data = await response.json()
+
+  console.log('SEUR rates response status:', response.status)
+  console.log('SEUR rates response body:', JSON.stringify(data))
 
   if (!response.ok) {
     return Response.json(data, { status: response.status })

@@ -227,9 +227,12 @@ export default function Home() {
       }
 
       if (data.etiqueta_pdf) {
-        const blob = base64ToBlob(data.etiqueta_pdf);
-        const url = URL.createObjectURL(blob);
-        window.open(url, "_blank");
+        const a = document.createElement("a");
+        a.href = `data:application/pdf;base64,${data.etiqueta_pdf}`;
+        a.download = `etiqueta-${data.tracking}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
       }
 
       updateShipment(orderId, {
