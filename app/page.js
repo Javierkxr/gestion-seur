@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  SEUR_SERVICIOS,
+  SERVICIO_POR_DEFECTO,
+  getServicio,
+} from "../lib/seur-servicios";
 
 function base64ToBlob(base64, type = "application/pdf") {
   const byteCharacters = atob(base64);
@@ -89,7 +94,7 @@ function agregarEtiqueta(doc, order, shipment, JsBarcode) {
   // ── Cabecera ──────────────────────────────────────────
   doc.setFontSize(9);
   doc.setFont("helvetica", "bold");
-  doc.text("S-13/FRIO", M, 8);
+  doc.text(getServicio(shipment.servicio).etiqueta, M, 8);
   doc.text("SEUR", W - M, 8, { align: "right" });
 
   // ── Ruta ──────────────────────────────────────────────
@@ -165,6 +170,7 @@ export default function Home() {
   const [error, setError] = useState(null);
   const [shipments, setShipments] = useState({});
   const [manualTracking, setManualTracking] = useState({});
+  const [serviciosSeleccionados, setServiciosSeleccionados] = useState({});
 
   useEffect(() => {
     async function fetchOrders() {
@@ -194,6 +200,7 @@ export default function Home() {
 
   async function handleGenerateLabel(order) {
     const orderId = order.id;
+    const servicio = serviciosSeleccionados[orderId] || SERVICIO_POR_DEFECTO;
     updateShipment(orderId, { loading: true, error: null, tracking: null });
 
     const address = order.shipping_address;
@@ -209,6 +216,7 @@ export default function Home() {
       codigo_postal: address?.zip,
       telefono: address?.phone,
       peso: order.total_weight || 500,
+      servicio,
     };
 
     try {
@@ -227,18 +235,22 @@ export default function Home() {
       }
 
       if (data.etiqueta_pdf) {
-        const a = document.createElement("a");
-        a.href = `data:application/pdf;base64,${data.etiqueta_pdf}`;
-        a.download = `etiqueta-${data.tracking}.pdf`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+        const byteCharacters = atob(data.etiqueta_pdf);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        window.open(url, '_blank');
       }
 
       updateShipment(orderId, {
         tracking: data.tracking,
         shipmentCode: data.shipmentCode,
         ecb: data.ecb,
+        servicio,
         loading: false,
       });
     } catch (err) {
@@ -408,6 +420,7 @@ export default function Home() {
       const kg       = ((order.total_weight || 500) / 1000).toFixed(2);
       const ecbVal   = String(shipment.ecb || shipment.tracking || "");
       const obs      = `ENTREGA:${fmtDateDDMMYYYY(tomorrow)},Alimentación/lácteos`;
+      const servicio = getServicio(shipment.servicio);
 
       const mainH   = 23;
       const ecbHH   = 4.5;
@@ -442,8 +455,8 @@ export default function Home() {
 
       // Columnas numéricas
       doc.text(des,  colX[2] + 1, y + 4);
-      doc.text("18", colX[3] + 1, y + 4);
-      doc.text("9",  colX[4] + 1, y + 4);
+      doc.text(String(servicio.productCode), colX[3] + 1, y + 4);
+      doc.text(String(servicio.serviceCode), colX[4] + 1, y + 4);
       doc.text("1",  colX[5] + 1, y + 4);
       doc.text(kg,   colX[6] + 1, y + 4);
       doc.text("P",  colX[7] + 1, y + 4);
@@ -604,6 +617,44 @@ export default function Home() {
     }
   }
 
+  async function handleMarcarEnviado(order) {
+    const orderId = order.id;
+    if (
+      !window.confirm(
+        `¿Marcar el pedido #${order.order_number} como enviado en Shopify sin número de seguimiento? Desaparecerá del panel.`
+      )
+    ) {
+      return;
+    }
+
+    updateShipment(orderId, { marking: true, error: null });
+
+    try {
+      const res = await fetch("/api/shopify/fulfillment", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order_id: orderId }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(
+          data.error || data.message || "No se ha podido marcar como enviado"
+        );
+      }
+
+      setOrders((prev) => prev.filter((o) => o.id !== orderId));
+    } catch (err) {
+      updateShipment(orderId, { error: err.message, marking: false });
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.href = "/login";
+  }
+
   const ordersConTracking = orders.filter((o) => shipments[o.id]?.tracking);
 
   return (
@@ -645,6 +696,12 @@ export default function Home() {
                 {orders.length}
               </span>
             </div>
+            <button
+              onClick={handleLogout}
+              className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-sm transition-colors hover:bg-gray-200"
+            >
+              Salir
+            </button>
           </div>
         </header>
 
@@ -730,6 +787,24 @@ export default function Home() {
                     </div>
 
                     <div className="flex w-full flex-col gap-2 lg:w-60 lg:shrink-0">
+                      <select
+                        value={serviciosSeleccionados[order.id] || SERVICIO_POR_DEFECTO}
+                        onChange={(e) =>
+                          setServiciosSeleccionados((prev) => ({
+                            ...prev,
+                            [order.id]: e.target.value,
+                          }))
+                        }
+                        disabled={shipment.loading}
+                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none disabled:opacity-60"
+                      >
+                        {Object.entries(SEUR_SERVICIOS).map(([clave, s]) => (
+                          <option key={clave} value={clave}>
+                            {s.nombre}
+                          </option>
+                        ))}
+                      </select>
+
                       <button
                         onClick={() => handleGenerateLabel(order)}
                         disabled={shipment.loading}
@@ -746,6 +821,16 @@ export default function Home() {
                       >
                         Tracking manual
                       </button>
+
+                      {!shipment.tracking && (
+                        <button
+                          onClick={() => handleMarcarEnviado(order)}
+                          disabled={shipment.marking || shipment.loading}
+                          className="w-full rounded-lg bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {shipment.marking ? "Marcando..." : "Marcar como enviado"}
+                        </button>
+                      )}
 
                       {manualTracking[order.id]?.open && (
                         <div className="flex flex-col gap-2 sm:flex-row">

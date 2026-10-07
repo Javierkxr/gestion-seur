@@ -1,5 +1,8 @@
+import { getServicio } from '../../../../lib/seur-servicios'
+
 export async function POST(request) {
-  const { codigo_postal_destino, peso } = await request.json()
+  const { codigo_postal_destino, peso, servicio } = await request.json()
+  const { serviceCode, productCode } = getServicio(servicio)
 
   const tokenResponse = await fetch(new URL('/api/seur/token', request.url))
   const tokenData = await tokenResponse.json()
@@ -9,8 +12,8 @@ export async function POST(request) {
   }
 
   const ratesBody = {
-    productCode: 18,
-    serviceCode: 9,
+    productCode,
+    serviceCode,
     sender: {
       accountNumber: '18372-14',
       address: {

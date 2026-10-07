@@ -1,3 +1,5 @@
+import { getServicio } from '../../../../lib/seur-servicios'
+
 async function parseJsonOrText(response) {
   const text = await response.text()
   try {
@@ -8,8 +10,9 @@ async function parseJsonOrText(response) {
 }
 
 export async function POST(request) {
-  const { order_id, nombre, direccion, ciudad, codigo_postal, telefono, peso } =
+  const { order_id, nombre, direccion, ciudad, codigo_postal, telefono, peso, servicio } =
     await request.json()
+  const { serviceCode, productCode } = getServicio(servicio)
 
   const seurTokenResponse = await fetch(new URL('/api/seur/token', request.url))
   const seurTokenData = await seurTokenResponse.json()
@@ -26,8 +29,8 @@ export async function POST(request) {
   const observations = `ENTREGA:${dd}/${mm}/${yyyy},Alimentación/lácteos`
 
   const seurBody = {
-    serviceCode: 9,
-    productCode: 18,
+    serviceCode,
+    productCode,
     paymentType: 'P',
     observations,
     sender: {

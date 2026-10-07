@@ -56,17 +56,20 @@ export async function POST(request) {
         'Content-Type': 'application/json',
         'X-Shopify-Access-Token': accessToken,
       },
+      // Sin tracking_number: se marca como enviado sin seguimiento y sin avisar al cliente
       body: JSON.stringify({
         fulfillment: {
           line_items_by_fulfillment_order: [
             { fulfillment_order_id: fulfillmentOrderId },
           ],
-          tracking_info: {
-            number: tracking_number,
-            company: 'SEUR',
-            url: `https://www.seur.com/seguimiento?referencia=${tracking_number}`,
-          },
-          notify_customer: true,
+          ...(tracking_number && {
+            tracking_info: {
+              number: tracking_number,
+              company: 'SEUR',
+              url: `https://www.seur.com/seguimiento?referencia=${tracking_number}`,
+            },
+          }),
+          notify_customer: Boolean(tracking_number),
         },
       }),
     }
