@@ -1,9 +1,10 @@
-export async function GET(request) {
-  const tokenResponse = await fetch(new URL('/api/seur/token', request.url))
-  const tokenData = await tokenResponse.json()
+import { getSeurToken } from '../../../../lib/tokens'
 
-  if (!tokenResponse.ok) {
-    return Response.json(tokenData, { status: tokenResponse.status })
+export async function GET() {
+  const { ok: tokenOk, status: tokenStatus, data: tokenData } = await getSeurToken()
+
+  if (!tokenOk) {
+    return Response.json(tokenData, { status: tokenStatus })
   }
 
   const response = await fetch('https://servicios.api.seur.io/pic/v2/shipments/services', {

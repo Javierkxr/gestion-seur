@@ -1,11 +1,12 @@
+import { getShopifyToken } from '../../../../lib/tokens'
+
 export async function POST(request) {
   const { order_id, tracking_number } = await request.json()
 
-  const shopifyTokenResponse = await fetch(new URL('/api/shopify/token', request.url))
-  const shopifyTokenData = await shopifyTokenResponse.json()
+  const { ok: tokenOk, status: tokenStatus, data: shopifyTokenData } = await getShopifyToken()
 
-  if (!shopifyTokenResponse.ok) {
-    return Response.json(shopifyTokenData, { status: shopifyTokenResponse.status })
+  if (!tokenOk) {
+    return Response.json(shopifyTokenData, { status: tokenStatus })
   }
 
   const accessToken = shopifyTokenData.access_token

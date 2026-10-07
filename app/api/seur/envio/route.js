@@ -1,4 +1,5 @@
 import { getServicio } from '../../../../lib/seur-servicios'
+import { getSeurToken } from '../../../../lib/tokens'
 
 async function parseJsonOrText(response) {
   const text = await response.text()
@@ -14,11 +15,10 @@ export async function POST(request) {
     await request.json()
   const { serviceCode, productCode } = getServicio(servicio)
 
-  const seurTokenResponse = await fetch(new URL('/api/seur/token', request.url))
-  const seurTokenData = await seurTokenResponse.json()
+  const { ok: tokenOk, status: tokenStatus, data: seurTokenData } = await getSeurToken()
 
-  if (!seurTokenResponse.ok) {
-    return Response.json(seurTokenData, { status: seurTokenResponse.status })
+  if (!tokenOk) {
+    return Response.json(seurTokenData, { status: tokenStatus })
   }
 
   const tomorrow = new Date()

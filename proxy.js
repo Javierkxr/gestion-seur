@@ -1,22 +1,22 @@
 import { NextResponse } from 'next/server'
-import crypto from 'crypto'
+import { SESSION_COOKIE, sessionToken } from './lib/auth'
 
-const SECRET = 'gestion-seur-secret-2024'
-const VALID_TOKEN = crypto
-  .createHmac('sha256', SECRET)
-  .update('butterfly:seur2024')
-  .digest('hex')
+const RUTAS_PUBLICAS = ['/login', '/api/auth/login', '/api/auth/logout']
 
 export function proxy(request) {
   const { pathname } = request.nextUrl
 
-  if (pathname.startsWith('/api/') || pathname.startsWith('/login')) {
+  if (RUTAS_PUBLICAS.includes(pathname)) {
     return NextResponse.next()
   }
 
-  const session = request.cookies.get('auth_session')?.value
+  const session = request.cookies.get(SESSION_COOKIE)?.value
+  const validToken = sessionToken()
 
-  if (session !== VALID_TOKEN) {
+  if (!validToken || session !== validToken) {
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+    }
     return NextResponse.redirect(new URL('/login', request.url))
   }
 

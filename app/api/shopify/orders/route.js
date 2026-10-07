@@ -1,9 +1,10 @@
-export async function GET(request) {
-  const tokenResponse = await fetch(new URL('/api/shopify/token', request.url))
-  const tokenData = await tokenResponse.json()
+import { getShopifyToken } from '../../../../lib/tokens'
 
-  if (!tokenResponse.ok) {
-    return Response.json(tokenData, { status: tokenResponse.status })
+export async function GET() {
+  const { ok: tokenOk, status: tokenStatus, data: tokenData } = await getShopifyToken()
+
+  if (!tokenOk) {
+    return Response.json(tokenData, { status: tokenStatus })
   }
 
   const ordersResponse = await fetch(

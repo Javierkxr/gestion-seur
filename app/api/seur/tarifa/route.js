@@ -1,14 +1,14 @@
 import { getServicio } from '../../../../lib/seur-servicios'
+import { getSeurToken } from '../../../../lib/tokens'
 
 export async function POST(request) {
   const { codigo_postal_destino, peso, servicio } = await request.json()
   const { serviceCode, productCode } = getServicio(servicio)
 
-  const tokenResponse = await fetch(new URL('/api/seur/token', request.url))
-  const tokenData = await tokenResponse.json()
+  const { ok: tokenOk, status: tokenStatus, data: tokenData } = await getSeurToken()
 
-  if (!tokenResponse.ok) {
-    return Response.json(tokenData, { status: tokenResponse.status })
+  if (!tokenOk) {
+    return Response.json(tokenData, { status: tokenStatus })
   }
 
   const ratesBody = {
